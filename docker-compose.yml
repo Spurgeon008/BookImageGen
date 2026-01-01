@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+  # 1. The Website (Django)
+  web:
+    build: .
+    container_name: django_app
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    depends_on:
+      mysql_db:
+        condition: service_healthy  # <--- WAITS for DB to be ready
+    environment:
+      - DB_NAME=covergen
+      - DB_USER=covergen
+      - DB_PASSWORD=covergen
+      - DB_HOST=mysql_db    # <--- FIXED: Must match service name below
+      - DB_PORT=3306
+      # - OPENAI_API_KEY=sk-... 
+
+  # 2. The Background Worker
+  worker:
+    build: .
+    container_name: django_worker
+    command: python manage.py qcluster
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    depends_on:
+      mysql_db:
+        condition: service_healthy # <--- WAITS for DB to be ready
+    environment:
+      - DB_NAME=covergen
+      - DB_USER=covergen
+      - DB_PASSWORD=covergen
+      - DB_HOST=mysql_db    # <--- FIXED: Must match service name below
+      - DB_PORT=3306
+      # - OPENAI_API_KEY=sk-...
+
+  # 3. The Database
+  mysql_db:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: always
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: covergen
+      MYSQL_USER: covergen
+      MYSQL_PASSWORD: covergen
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # 4. HEALTHCHECK (Prevents "Unknown Host" or "Connection Refused" errors)
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+volumes:
+  mysql_data:
+  media_data:

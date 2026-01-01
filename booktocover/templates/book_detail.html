@@ -1,0 +1,19 @@
+<h1>{{ book.title }}</h1>
+
+{% if book.generated_prompt %}
+    <div style="background: #f0f0f0; padding: 15px; border-radius: 8px;">
+        <h3>AI Cover Prompt:</h3>
+        <p>{{ book.generated_prompt }}</p>
+    </div>
+
+{% else %}
+    <p><strong>AI Status:</strong> {{ book.get_summary_status_display }}</p>
+    
+    {% if book.summary_status == 'Pending' or book.summary_status == 'Failed' %}
+        <form action="{% url 'start_summary_generation' book.pk %}" method="post">
+            {% csrf_token %}
+            <button type="submit">Generate AI Summary</button>
+        </form>
+    {% endif %}
+
+{% endif %}

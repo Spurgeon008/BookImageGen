@@ -1,0 +1,388 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}{{ book.title }} - BookToCover{% endblock %}
+
+{% block extra_head %}
+    {% if book.status != 'Completed' or book.summary_status == 'PR' or book.cover_status == 'PR' or book.page_generation_status == 'PR' %}
+        <meta http-equiv="refresh" content="5">
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="header">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+            <h1 class="page-title">
+                <i class="fas fa-book" style="color: var(--primary-color); margin-right: 0.5rem;"></i>
+                {{ book.title }}
+            </h1>
+        </div>
+        <a href="/" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+</div>
+
+<!-- PDF Status Alert -->
+{% if book.status != 'Completed' %}
+    <div class="alert alert-info" role="alert">
+        <div class="spinner-border spinner-border-sm me-2" role="status" style="width: 1.2rem; height: 1.2rem;">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <div>
+            <strong>Processing PDF...</strong> {{ book.status }} (Page will refresh automatically)
+        </div>
+    </div>
+{% else %}
+    <div class="alert alert-success" role="alert">
+        <i class="fas fa-check-circle"></i> PDF processed successfully
+    </div>
+{% endif %}
+
+<!-- Progress Stepper -->
+<div class="progress-stepper">
+    <!-- Step 1: PDF Upload -->
+    <div class="stepper-item completed">
+        <div class="stepper-circle">
+            <i class="fas fa-check"></i>
+        </div>
+        <div class="stepper-label">PDF Uploaded</div>
+    </div>
+
+    <!-- Step 2: Text Extraction -->
+    <div class="stepper-item {% if book.status == 'Completed' %}completed{% else %}active{% endif %}">
+        <div class="stepper-circle">
+            {% if book.status == 'Completed' %}
+                <i class="fas fa-check"></i>
+            {% else %}
+                <i class="fas fa-spinner fa-spin"></i>
+            {% endif %}
+        </div>
+        <div class="stepper-label">Text Extracted</div>
+    </div>
+
+    <!-- Step 3: Cover Description -->
+    <div class="stepper-item {% if book.summary_status == 'CO' %}completed{% elif book.summary_status == 'PR' %}active{% endif %}">
+        <div class="stepper-circle">
+            {% if book.summary_status == 'CO' %}
+                <i class="fas fa-check"></i>
+            {% elif book.summary_status == 'PR' %}
+                <i class="fas fa-spinner fa-spin"></i>
+            {% else %}
+                3
+            {% endif %}
+        </div>
+        <div class="stepper-label">Cover Description</div>
+    </div>
+
+    <!-- Step 4: Cover Image -->
+    <div class="stepper-item {% if book.cover_status == 'CO' %}completed{% elif book.cover_status == 'PR' %}active{% endif %}">
+        <div class="stepper-circle">
+            {% if book.cover_status == 'CO' %}
+                <i class="fas fa-check"></i>
+            {% elif book.cover_status == 'PR' %}
+                <i class="fas fa-spinner fa-spin"></i>
+            {% else %}
+                4
+            {% endif %}
+        </div>
+        <div class="stepper-label">Cover Generated</div>
+    </div>
+
+    <!-- Step 5: Artistic Pages -->
+    <div class="stepper-item {% if book.page_generation_status == 'CO' %}completed{% elif book.page_generation_status == 'PR' %}active{% endif %}">
+        <div class="stepper-circle">
+            {% if book.page_generation_status == 'CO' %}
+                <i class="fas fa-check"></i>
+            {% elif book.page_generation_status == 'PR' %}
+                <i class="fas fa-spinner fa-spin"></i>
+            {% else %}
+                5
+            {% endif %}
+        </div>
+        <div class="stepper-label">Artistic Pages</div>
+    </div>
+</div>
+
+<!-- AI Prompt Generation Section -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title">
+            <i class="fas fa-pen-fancy" style="color: var(--primary-color); margin-right: 0.5rem;"></i>
+            AI Cover Description
+        </h5>
+    </div>
+            <i class="fas fa-info-circle"></i> No cover description generated yet. Click below to start the AI analysis.
+        </p>
+        <form method="post" action="{% url 'generate_prompt' book.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-magic"></i> Generate Cover Description
+          </button>
+        </form>
+        
+      {% elif book.summary_status == 'PR' %}
+        <!-- Processing: Show loading -->
+        <div class="alert alert-info" role="alert">
+          <div class="spinner-border spinner-border-sm me-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <div>
+              <strong>Generating cover description...</strong> This may take a few minutes.
+          </div>
+        </div>
+        
+      {% elif book.summary_status == 'CO' %}
+        <!-- Completed: Show the prompt -->
+        <div class="alert alert-success" role="alert">
+          <i class="fas fa-check-circle"></i> <strong>Generated Successfully!</strong>
+        </div>
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6 class="mb-3">Cover Description:</h6>
+            <p class="mb-0">{{ book.generated_prompt }}</p>
+          </div>
+        </div>
+        
+      {% elif book.summary_status == 'FA' %}
+        <!-- Failed: Show error and retry button -->
+        <div class="alert alert-danger" role="alert">
+          <i class="fas fa-exclamation-circle"></i> <strong>Failed to generate</strong> cover description. Please try again.
+        </div>
+        <form method="post" action="{% url 'generate_prompt' book.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning">
+            <i class="fas fa-redo"></i>iled to generate cover description. Please try again.
+        </div>
+        <form method="post" action="{% url 'generate_prompt' book.id %}">
+<!-- Phase 4: Cover Image Generation Section -->
+{% if book.summary_status == 'CO' %}
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title">
+            <i class="fas fa-image" style="color: var(--primary-color); margin-right: 0.5rem;"></i>
+            Generated Book Cover
+        </h5>
+    </div>
+            <i class="fas fa-info-circle"></i> Ready to create your book cover! Click below to generate it.
+        </p>
+        <form method="post" action="{% url 'generate_cover' book.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-success">
+            <i class="fas fa-wand-magic-sparkles"></i> Generate Cover Image
+          </button>
+        </form>
+        
+      {% elif book.cover_status == 'PR' %}
+        <!-- Processing: Show loading -->
+        <div class="alert alert-info" role="alert">
+          <div class="spinner-border spinner-border-sm me-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <div>
+              <strong>Creating your book cover...</strong> This may take 30-60 seconds.
+          </div>
+        </div>
+        
+      {% elif book.cover_status == 'CO' %}
+        <!-- Completed: Show the cover -->
+        <div class="alert alert-success" role="alert">
+          <i class="fas fa-check-circle"></i> <strong>Cover Generated Successfully!</strong>
+        </div>
+        <div class="image-container">
+          <img src="{{ MEDIA_URL }}{{ book.cover_image }}" 
+               alt="Generated Book Cover" 
+               class="img-fluid rounded"
+               style="max-width: 400px;">
+          <div class="mt-3">
+            <a href="{{ MEDIA_URL }}{{ book.cover_image }}" 
+               download="{{ book.title }}_cover.png" 
+               class="btn btn-primary">
+              <i class="fas fa-download"></i> Download Cover
+            </a>
+          </div>
+        </div>
+        
+      {% elif book.cover_status == 'FA' %}
+        <!-- Failed: Show error and retry button -->
+        <div class="alert alert-danger" role="alert">
+          <i class="fas fa-exclamation-circle"></i> <strong>Failed to generate</strong> cover image. Please try again.
+        </div>
+        <form method="post" action="{% url 'generate_cover' book.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning">
+            <i class="fas fa-redo"></i> class="btn btn-primary">
+              📥 Download Cover
+            </a>
+          </div>
+<!-- Phase 5: Artistic Page Generation Section -->
+{% if book.summary_status == 'CO' %}
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title">
+            <i class="fas fa-palette" style="color: var(--primary-color); margin-right: 0.5rem;"></i>
+            Artistic Page Generation
+        </h5>
+    </div>
+            <i class="fas fa-info-circle"></i> Transform your book pages into artistic illustrations!
+        </p>
+        <form method="post" action="{% url 'generate_pages' book.id %}">
+          {% csrf_token %}
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="generate_all" id="generateAll">
+            <label class="form-check-label" for="generateAll">
+              Generate ALL pages (default: first 10 pages only)
+            </label>
+          </div>
+          <button type="submit" class="btn btn-info">
+            <i class="fas fa-wand-magic-sparkles"></i> Generate Artistic Pages
+          </button>
+          <small class="text-muted d-block mt-2">
+            <i class="fas fa-clock"></i> This will process {{ images|length }} page{{ images|length|pluralize }} and may take several minutes.
+          </small>
+        </form>
+        
+      {% elif book.page_generation_status == 'PR' %}
+        <!-- Processing: Show progress -->
+        <div class="alert alert-info" role="alert">
+          <div class="spinner-border spinner-border-sm me-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <div>
+              <strong>Generating artistic pages...</strong> {{ book.pages_generated_count }} completed
+              {% if book.generate_all_pages %}
+              (all pages)
+              {% else %}
+              (up to 10 pages)
+              {% endif %}
+          </div>
+        </div>
+        <div class="progress">
+          <div class="progress-bar progress-bar-striped progress-bar-animated" 
+               role="progressbar" 
+               style="width: {{ book.pages_generated_count|default:0 }}0%"></div>
+        </div>
+        
+      {% elif book.page_generation_status == 'CO' %}
+        <!-- Completed: Show count -->
+        <div class="alert alert-success" role="alert">
+          <i class="fas fa-check-circle"></i> <strong>Generated {{ book.pages_generated_count }} artistic page{{ book.pages_generated_count|pluralize }}!</strong>
+        </div>
+        <p class="text-muted">
+            <i class="fas fa-arrow-down"></i> Scroll down to see original vs artistic comparison
+        </p>
+        
+      {% elif book.page_generation_status == 'FA' %}
+        <!-- Failed: Show error and retry -->
+        <div class="alert alert-danger" role="alert">
+          <i class="fas fa-exclamation-circle"></i> <strong>Failed to generate</strong> artistic pages. Please try again.
+        </div>
+        <form method="post" action="{% url 'generate_pages' book.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning">
+            <i class="fas fa-redo"></i>ndif %}
+        </div>
+<!-- Book Pages Section -->
+{% if images %}
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title">
+            <i class="fas fa-book-pages" style="color: var(--primary-color); margin-right: 0.5rem;"></i>
+            Book Pages
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="gallery-grid">
+            {% for image_file in images %}
+            <div class="gallery-item">
+                <img src="{{ MEDIA_URL }}pages/{{ book.id }}/{{ image_file }}" 
+                     alt="Page {{ forloop.counter }}" />
+                <div class="gallery-item-body">
+                    <div class="gallery-item-title">
+                        <i class="fas fa-document"></i> Original - Page {{ forloop.counter }}
+                    </div>
+                    {% if artistic_images and forloop.counter0 < artistic_images|length %}
+                    <small class="text-success">
+                        <i class="fas fa-check-circle"></i> Artistic version available
+                    </small>
+                    {% elif book.page_generation_status == 'CO' and forloop.counter > 10 %}
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle"></i> Artistic not generated
+                    </small>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Artistic Pages Gallery -->
+        {% if artistic_images %}
+        <hr class="my-4">
+        <h5 class="mb-3">
+            <i class="fas fa-wand-magic-sparkles" style="color: var(--primary-color); margin-right: 0.5rem;"></i>
+            Artistic Transformations
+        </h5>
+        <div class="gallery-grid">
+            {% for artistic_image in artistic_images %}
+            <div class="gallery-item">
+                <img src="{{ MEDIA_URL }}artistic_pages/{{ book.id }}/{{ artistic_image }}" 
+                     alt="Artistic Page {{ forloop.counter }}" />
+                <div class="gallery-item-body">
+                    <div class="gallery-item-title">
+                        <i class="fas fa-image"></i> Artistic - Page {{ forloop.counter }}
+                    </div>
+                    <small class="text-primary">
+                        <i class="fas fa-sparkles"></i> AI Generated
+                    </small>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        {% if book.status == 'Completed' %}
+        <i class="fas fa-image" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+        <p class="text-muted">No images found despite completion.</p>
+        {% else %}
+        <i class="fas fa-spinner fa-spin" style="font-size: 3rem; color: var(--primary-color); margin-bottom: 1rem;"></i>
+        <p class="text-muted">Processing your PDF. Please wait...</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}    <img src="{{ MEDIA_URL }}pages/{{ book.id }}/{{ image_file }}" 
+                 alt="Page {{ forloop.counter }}" 
+                 class="img-fluid rounded shadow-sm">
+          </div>
+          
+          <!-- Artistic Page (if exists) -->
+          <div class="col-md-6">
+            {% if artistic_images and forloop.counter0 < artistic_images|length %}
+              <h6>Artistic - Page {{ forloop.counter }}</h6>
+              <img src="{{ MEDIA_URL }}artistic_pages/{{ book.id }}/{{ artistic_images|index:forloop.counter0 }}" 
+                   alt="Artistic Page {{ forloop.counter }}" 
+                   class="img-fluid rounded shadow-sm">
+            {% else %}
+              {% if book.page_generation_status == 'CO' and forloop.counter > 10 %}
+                <div class="text-muted p-3 border rounded">
+                  <p>Artistic version not generated (only first 10 pages)</p>
+                </div>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      {% if book.status == 'Completed' %}
+        <p>No images found despite completion.</p>
+      {% else %}
+        <p>Processing your PDF. Please wait...</p>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}
